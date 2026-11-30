@@ -4,6 +4,10 @@ from daily_transaction_file import (ADD_CREDIT, BUY, CREATE, DELETE,
                                     END_OF_SESSION, REFUND, SELL)
 from models import Game, UserAccount
 
+# Creation has its own limit. A saved credit field holds six dollar digits and cents.
+MAX_STARTING_CREDIT = 999999.00
+MAX_SAVED_CREDIT_CENTS = 99999999
+
 
 class TransactionProcessor:
     """Applies one TransactionRecord at a time to the accounts, games and
@@ -45,6 +49,10 @@ class TransactionProcessor:
             self.reject(record, f"user '{record.username}' already exists")
             return
 
+        if not 0 <= record.amount <= MAX_STARTING_CREDIT:
+            self.reject(record, "starting credit is out of range")
+            return
+
         self.accounts.add(UserAccount(record.username, record.user_type, record.amount))
 
     def apply_delete(self, record):
@@ -73,7 +81,18 @@ class TransactionProcessor:
             self.reject(record, "buyer or seller does not exist")
             return
 
+        # Compare whole cents so rounding error cannot reject an exact balance.
+        if round(buyer.credit * 100) < round(record.amount * 100):
+            self.reject(record, "buyer has insufficient funds")
+            return
+
+        if (buyer is not seller
+                and round((seller.credit + record.amount) * 100) > MAX_SAVED_CREDIT_CENTS):
+            self.reject(record, "account credit exceeds the file limit")
+            return
+
         buyer.remove_credit(record.amount)
+        buyer.credit = round(buyer.credit, 2)
         seller.add_credit(record.amount)
         self.collection.add(record.buyer, record.game_name)
 
@@ -86,7 +105,17 @@ class TransactionProcessor:
             self.reject(record, "buyer or seller does not exist")
             return
 
+        if round(seller.credit * 100) < round(record.amount * 100):
+            self.reject(record, "seller has insufficient funds")
+            return
+
+        if (seller is not buyer
+                and round((buyer.credit + record.amount) * 100) > MAX_SAVED_CREDIT_CENTS):
+            self.reject(record, "account credit exceeds the file limit")
+            return
+
         seller.remove_credit(record.amount)
+        seller.credit = round(seller.credit, 2)
         buyer.add_credit(record.amount)
 
     def apply_add_credit(self, record):
@@ -95,6 +124,10 @@ class TransactionProcessor:
 
         if account is None:
             self.reject(record, f"user '{record.username}' does not exist")
+            return
+
+        if round((account.credit + record.amount) * 100) > MAX_SAVED_CREDIT_CENTS:
+            self.reject(record, "account credit exceeds the file limit")
             return
 
         account.add_credit(record.amount)

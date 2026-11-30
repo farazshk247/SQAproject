@@ -200,6 +200,13 @@ test_cases/common/game_collection.txt \
 
 The Back End processes the transactions and generates updated accounts, games, and collection files.
 
+The Back End skips rejected transactions and continues with the next record.
+It rejects duplicate usernames and starting credit outside $0.00 to $999,999.00.
+Purchases and refunds are rejected if the paying account has insufficient funds.
+Purchases, refunds, and credit additions are also rejected if they would raise
+the receiving account above $999,999.99, the largest balance the accounts file
+can store.
+
 ### Step 4: Check the Back End Output
 
 View the updated accounts:

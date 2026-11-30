@@ -12,4 +12,10 @@ results/latest
 phase3_fixes.patch
 __pycache__/
 *.pyc
+.venv/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
 frontend_phase4_linux
