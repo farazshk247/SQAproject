@@ -1,29 +1,39 @@
 """Tests for daily_transaction_file.py: one test class for each method.
 
-DailyTransactionFile.load is the method we test for PATH COVERAGE (the other
-methods are tested for statement coverage). Its control flow is:
+PATH COVERAGE METHOD: DailyTransactionFile.load
+(every other method is tested for statement coverage).
+
+Control flow of load:
 
     records = []
-    for line in read_lines(path):          # read_lines can raise (file won't open)
-        if line is blank:   continue       # decision A
-        if line starts END: break          # decision B
-        records.append(parse_line(line))   # parse_line can raise (bad line)
+    for line in read_lines(path):          # can raise: file won't open
+        if line is blank:   continue       # decision 1  -> outcome C
+        if line starts END: break          # decision 2  -> outcome B
+        records.append(parse_line(line))   # outcome A, or R if parse_line raises
+    (loop ends normally at end of file)    # outcome EOF
 
-Every path through that, counting the loop running 0, 1 and several times, is
-listed below with the test that walks it:
+A loop has unbounded paths, so we use the standard rule of running the loop
+0, 1 and 2 times. Each iteration ends in one of C (continue), B (break),
+A (append) or R (raise). B and R leave the loop, so they can only be the last
+iteration. That gives every path below:
 
-    P1   file can't be opened                      -> raises          test_p1
-    P2   loop runs 0 times (empty file)            -> []              test_p2
-    P3   blank line only                           -> []              test_p3
-    P4   one record, then the file ends            -> 1 record        test_p4
-    P5   END line first                            -> []              test_p5
-    P6   record, then END (break)                  -> 1 record        test_p6
-    P7   blank, record, END                        -> 1 record        test_p7
-    P8   record with an unknown code               -> raises          test_p8
-    P9   several records, file ends (loop repeats) -> 3 records       test_p9
-    P10  record, blank, record (continue in middle)-> 2 records       test_p10
-    P11  records after the END line are never read -> 1 record        test_p11
-    P12  load called a second time                 -> old records gone test_p12
+    Path  Iterations      Input lines               Expected
+    P1    open fails      (missing file)            raises "unable to open"
+    P2    0               []                        no records
+    P3    C               [blank]                   no records
+    P4    A               [rec]                     1 record
+    P5    B               [END]                     no records
+    P6    R               [bad]                     raises "unknown transaction code"
+    P7    C -> C          [blank, blank]            no records
+    P8    C -> A          [blank, rec]              1 record
+    P9    C -> B          [blank, END]              no records
+    P10   C -> R          [blank, bad]              raises
+    P11   A -> C          [rec, blank]              1 record
+    P12   A -> A          [rec, rec2]               2 records
+    P13   A -> B          [rec, END]                1 record
+    P14   A -> R          [rec, bad]                raises
+
+Each path Pn is walked by test_pn in TestLoadPathCoverage.
 """
 
 import pytest
@@ -157,6 +167,7 @@ def load_lines(tmp_path, lines):
 RECORD = h.account_record("01", "alice", "FS", 100.0)
 RECORD_2 = h.account_record("06", "bob", "SS", 5.0)
 RECORD_3 = h.sell_record("Halo", "bob", 10.0)
+BAD_RECORD = "77 not a real record"
 
 
 class TestLoad:
@@ -177,12 +188,16 @@ class TestLoad:
 class TestLoadPathCoverage:
     """One test for each path through DailyTransactionFile.load (see the table at the top)."""
 
+    # ---- loop runs 0 times ----
+
     def test_p1_file_that_cannot_be_opened_raises(self, tmp_path):
         with pytest.raises(FatalFileError, match="unable to open"):
             DailyTransactionFile().load(str(tmp_path / "missing.txt"))
 
     def test_p2_empty_file_gives_no_records(self, tmp_path):
         assert load_lines(tmp_path, []).records == []
+
+    # ---- loop runs 1 time ----
 
     def test_p3_blank_line_only_gives_no_records(self, tmp_path):
         assert load_lines(tmp_path, ["   "]).records == []
@@ -193,29 +208,49 @@ class TestLoadPathCoverage:
     def test_p5_end_line_first_gives_no_records(self, tmp_path):
         assert load_lines(tmp_path, ["END"]).records == []
 
-    def test_p6_record_then_end_line(self, tmp_path):
-        assert len(load_lines(tmp_path, [RECORD, "END"]).records) == 1
-
-    def test_p7_blank_then_record_then_end_line(self, tmp_path):
-        assert len(load_lines(tmp_path, ["", RECORD, "END"]).records) == 1
-
-    def test_p8_record_with_unknown_code_raises(self, tmp_path):
+    def test_p6_record_with_unknown_code_raises(self, tmp_path):
         with pytest.raises(FatalFileError, match="unknown transaction code"):
-            load_lines(tmp_path, ["77 not a real record"])
+            load_lines(tmp_path, [BAD_RECORD])
 
-    def test_p9_several_records_and_no_end_line(self, tmp_path):
-        daily = load_lines(tmp_path, [RECORD, RECORD_2, RECORD_3])
-        assert [r.code for r in daily.records] == ["01", "06", "03"]
+    # ---- loop runs 2 times, first iteration is a blank line (continue) ----
 
-    def test_p10_blank_line_between_two_records(self, tmp_path):
-        daily = load_lines(tmp_path, [RECORD, "", RECORD_2])
-        assert [r.code for r in daily.records] == ["01", "06"]
+    def test_p7_blank_then_blank(self, tmp_path):
+        assert load_lines(tmp_path, ["", "   "]).records == []
 
-    def test_p11_lines_after_the_end_line_are_not_read(self, tmp_path):
+    def test_p8_blank_then_record(self, tmp_path):
+        assert [r.code for r in load_lines(tmp_path, ["", RECORD]).records] == ["01"]
+
+    def test_p9_blank_then_end_line(self, tmp_path):
+        assert load_lines(tmp_path, ["", "END"]).records == []
+
+    def test_p10_blank_then_bad_record_raises(self, tmp_path):
+        with pytest.raises(FatalFileError, match="unknown transaction code"):
+            load_lines(tmp_path, ["", BAD_RECORD])
+
+    # ---- loop runs 2 times, first iteration is a record (append) ----
+
+    def test_p11_record_then_blank(self, tmp_path):
+        assert [r.code for r in load_lines(tmp_path, [RECORD, ""]).records] == ["01"]
+
+    def test_p12_record_then_record(self, tmp_path):
+        assert [r.code for r in load_lines(tmp_path, [RECORD, RECORD_2]).records] == ["01", "06"]
+
+    def test_p13_record_then_end_line(self, tmp_path):
+        assert [r.code for r in load_lines(tmp_path, [RECORD, "END"]).records] == ["01"]
+
+    def test_p14_record_then_bad_record_raises(self, tmp_path):
+        with pytest.raises(FatalFileError, match="unknown transaction code"):
+            load_lines(tmp_path, [RECORD, BAD_RECORD])
+
+
+class TestLoadExtra:
+    """Extra checks on load that are not separate paths."""
+
+    def test_lines_after_the_end_line_are_not_read(self, tmp_path):
         daily = load_lines(tmp_path, [RECORD, "END", RECORD_2])
         assert [r.code for r in daily.records] == ["01"]
 
-    def test_p12_loading_again_drops_the_old_records(self, tmp_path):
+    def test_loading_again_drops_the_old_records(self, tmp_path):
         daily = load_lines(tmp_path, [RECORD, RECORD_2])
         daily.load(h.write_file(tmp_path / "second.txt", [RECORD_3]))
         assert [r.code for r in daily.records] == ["03"]
