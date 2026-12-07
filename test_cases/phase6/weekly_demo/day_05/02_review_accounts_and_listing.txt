@@ -1,0 +1,6 @@
+login
+weekmanager
+listaccounts
+search
+Week_Puzzle
+logout

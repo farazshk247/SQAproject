@@ -1,0 +1,6 @@
+login
+fulluser1
+sell
+Week_Puzzle
+20.00
+logout

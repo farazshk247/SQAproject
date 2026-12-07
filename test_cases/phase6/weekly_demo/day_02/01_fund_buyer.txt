@@ -1,0 +1,6 @@
+login
+weekmanager
+addcredit
+80.00
+weekbuyer
+logout
