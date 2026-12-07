@@ -1,0 +1,11 @@
+admin1          AA 001000.00
+fulluser1       FS 000520.00
+buyer1          BS 000290.00
+seller1         SS 000235.00
+poorbuyer       BS 000005.00
+markbuyer       BS 000100.00
+arkadmin        AA 000500.00
+parkadmin       AA 000500.00
+weekmanager     AM 000000.00
+weekbuyer       FS 000035.00
+END                         

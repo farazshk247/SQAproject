@@ -1,0 +1,7 @@
+01 daymanager      AM 000000.00
+00                    000000000
+03 Daily_Arcade              seller1         012.50
+00                    000000000
+04 Hollow_Knight             seller1         buyer1          010.00
+00                    000000000
+00                    000000000

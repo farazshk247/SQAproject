@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phase 6 Integration Defect Report and User Guide</title>
+<style>
+  @page { size: Letter; margin: .62in .66in; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 10pt/1.34 "Segoe UI", Arial, sans-serif; color: #202c36; }
+  .page { position: relative; min-height: 9.68in; padding-bottom: .36in; break-after: page; }
+  .page:last-child { break-after: auto; }
+  .kicker { color: #17656a; font-size: 9pt; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; }
+  h1 { color: #162f46; font-size: 29pt; line-height: 1.07; margin: .13in 0 .14in; }
+  h2 { color: #162f46; font-size: 23pt; line-height: 1.11; margin: .10in 0 .16in; }
+  h3 { color: #164e58; font-size: 13pt; margin: .15in 0 .04in; }
+  p { margin: .06in 0 .08in; }
+  .meta { color: #465b6b; font-size: 11pt; }
+  .rule { border-top: 2px solid #17656a; margin: .21in 0 .13in; }
+  table { border-collapse: collapse; width: 100%; margin: .09in 0 .13in; font-size: 9.5pt; }
+  thead { color: #fff; background: #194757; }
+  th, td { border: 1px solid #c0ced3; padding: 6px 8px; text-align: left; vertical-align: top; }
+  tbody tr:nth-child(even) { background: #edf4f5; }
+  th[scope=row] { color: #183e51; font-weight: 700; }
+  pre { white-space: pre-wrap; overflow-wrap: break-word; margin: .05in 0 .09in; padding: .08in .13in;
+        font: 8.8pt/1.27 Consolas, "Courier New", monospace; background: #edf4f5; border-left: 3px solid #297b7a; }
+  code { font: .94em Consolas, "Courier New", monospace; overflow-wrap: anywhere; }
+  ul { margin: .06in 0 .12in; padding-left: 20px; }
+  li { margin-bottom: .065in; }
+  .small { color: #465b6b; font-size: 9.5pt; }
+  footer { position: absolute; bottom: 0; width: 100%; display: flex; justify-content: space-between;
+           border-top: 1px solid #b1c3ca; padding-top: 6px; color: #506673; font-size: 8.5pt; }
+  @media screen {
+    body { max-width: 8.5in; margin: 0 auto; background: #eef2f4; }
+    .page { background: white; padding: .62in .66in .95in; margin-bottom: 16px; }
+    footer { left: .66in; right: .66in; width: auto; bottom: .36in; }
+  }
+</style>
+</head>
+<body>
+<section class="page">
+  <div class="kicker">CSCI 3060U · Fall 2026 · Phase 6</div>
+  <h1>Integration Defect Report<br>and User Guide</h1>
+  <p class="meta">Digital Games Distribution System · Sabre Inc.<br>
+  Submission deadline: Monday, December 7, 2026 at 8:00 p.m.</p>
+  <div class="rule"></div>
+  <p>The C++17 Front End and Python Back End run as separate programs. Daily captures each session's transaction file, merges the records in input order and invokes the Back End. Weekly runs Daily five times and carries accounts, available games and collection files forward together.</p>
+  <h3>Confirmed defects and resolutions</h3>
+  <table>
+    <colgroup><col style="width:21%"><col style="width:26%"><col style="width:23%"><col style="width:30%"></colgroup>
+    <thead><tr><th>Defect and reproduction</th><th>Expected and pre-fix behavior</th><th>Root cause and resolution</th><th>Regression and verified result</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">PH6-01<br>Replay two independent sessions that buy <code>Hollow_Knight</code> for <code>buyer1</code>.</th>
+      <td>One copy per buyer. The second record previously charged the buyer again, credited the seller again and created duplicate ownership.</td>
+      <td>Purchase replay omitted an ownership check. It now checks the current collection before moving funds.</td>
+      <td>Daily produced one $10.00 debit, one $10.00 credit and one ownership entry. Replay tests cover existing ownership, two different buyers and continued replay after rejection.</td></tr>
+      <tr><th scope="row">PH6-02<br>Delete <code>arkadmin</code>, then replay their sale from a separate session.</th>
+      <td>Deleting the account cancels its listings. Previously the later sale created a listing without an account for the seller.</td>
+      <td>Sale replay trusted the session snapshot. It now checks that the seller exists when the record is applied.</td>
+      <td>Replay and live Daily tests verified a rejection, no orphan listing and preserved diagnostics.</td></tr>
+      <tr><th scope="row">PH6-03<br>Cancel or replace a listing, then replay a purchase based on its old seller or price.</th>
+      <td>Charge only for the current listing, at its price and for its seller. Previously the stale record moved money and granted ownership.</td>
+      <td>Purchase replay trusted the saved fields. It now checks the title, seller and price first.</td>
+      <td>Live Daily covers cancellation and replacement. Replay tests isolate a changed seller or price and confirm no mutation of balances or ownership.</td></tr>
+    </tbody>
+  </table>
+  <p class="small">Basis: original <i>Extreme Project - Games Distribution (2026)</i> specification, pp. 5–6 and 12–13. All six pre-fix failure cases passed after the fixes. The distinct-buyer control passed before and after.</p>
+  <footer><span>Sabre Inc. · Phase 6</span><span>1 / 9</span></footer>
+</section>
+<section class="page">
+<div class="kicker">User guide</div>
+<h2>Set up the terminal</h2>
+<h3>Set up Ubuntu WSL in VS Code</h3>
+<p>On Windows, open the project folder in VS Code and select <strong>Terminal → New Terminal</strong>. If Ubuntu is already installed, enter it from PowerShell:</p>
+<pre>wsl -d Ubuntu</pre>
+<p>For first-time setup, run <code>wsl --install -d Ubuntu</code> in an administrator
+PowerShell, complete Ubuntu's first launch, then return to the VS Code terminal.</p>
+<p>Run the remaining commands in Ubuntu Bash.</p>
+<pre>sudo apt update
+sudo apt install -y git g++ python3 python3-venv unzip</pre>
+<h3>Extract the submission ZIP</h3>
+<p>Replace the example path with the actual ZIP location. The command creates a unique folder in your Linux home directory, outside the Windows checkout. Keep the quotes around paths containing spaces.</p>
+<pre>zip_path="/mnt/c/path/to/Phase6_Source_and_Evidence.zip"
+extract_dir=$(mktemp -d "$HOME/phase6-extracted.XXXXXX")
+unzip -n "$zip_path" -d "$extract_dir"
+cd "$extract_dir"
+ls front_end back_end scripts test_cases</pre>
+<h3>Create the Python environment</h3>
+<pre>mkdir -p "$HOME/.venvs"
+env_dir=$(mktemp -d "$HOME/.venvs/sqa-phase6.XXXXXX")
+python3 -m venv "$env_dir"
+source "$env_dir/bin/activate"
+python -m pip install pytest==9.2.0
+front=build/frontend
+py="$VIRTUAL_ENV/bin/python"</pre>
+<p>These Ubuntu dependency and environment commands also apply to native Ubuntu.
+The Back End uses the Python standard library. The test suite requires pytest
+and Python 3.11 or later. Keep the same Bash terminal for the steps below.</p>
+<footer><span>Sabre Inc. · Phase 6</span><span>2 / 9</span></footer>
+</section>
+<section class="page"><div class="kicker">User guide</div><h2>Use MSYS2 UCRT64 on Windows</h2><h3>MSYS2 UCRT64 on Windows</h3>
+<p>Open an MSYS2 <strong>UCRT64</strong> Bash terminal and change to the project folder
+using a path such as <code>cd "/c/path/to/Phase 6"</code>. Install the UCRT64 compiler
+with <code>pacman -S --needed mingw-w64-ucrt-x86_64-gcc</code>. Use an installed native
+Windows Python 3.11 or later. If needed, set <code>win_python</code> to its absolute
+forward-slash path, such as <code>/c/path/to/python.exe</code>. Keep UCRT64 and MSYS2 core
+utilities on PATH.</p>
+<pre>win_python=python
+"$win_python" -m venv .venv-ucrt64
+source .venv-ucrt64/Scripts/activate
+py="$PWD/.venv-ucrt64/Scripts/python.exe"
+"$py" -m pip install pytest==9.2.0
+front=build/frontend.exe</pre>
+
+<footer><span>Sabre Inc. &middot; Phase 6</span><span>3 / 9</span></footer></section>
+<section class="page">
+<div class="kicker">User guide</div>
+<h2>Build, run and test</h2>
+<h3>Compile and run each program</h3>
+<pre>mkdir -p build results
+g++ -std=c++17 -Wall -Wextra front_end/*.cpp -o "$front"
+
+seed=(test_cases/common/current_user_accounts.txt
+      test_cases/common/available_games.txt
+      test_cases/common/game_collection.txt)
+demo=test_cases/phase6/daily_demo
+standalone=$(mktemp -d results/standalone.XXXXXX)
+
+"$front" "${seed[@]}" "$standalone/session.txt" &lt; "$demo/01_create_manager.txt"
+"$py" back_end/main.py "${seed[@]}" "$standalone/session.txt" \
+  "$standalone/current_user_accounts.txt" "$standalone/available_games.txt" \
+  "$standalone/game_collection.txt"
+cat "$standalone/session.txt"
+grep '^daymanager ' "$standalone/current_user_accounts.txt"</pre>
+<p>To use the Front End interactively, omit the input redirection and enter one
+command or argument per line. Start with <code>login</code> and a username, then finish
+with <code>logout</code>. The Back End takes the three starting files, the Front End
+transaction file and three output paths in accounts, games and collection order.</p>
+<h3>Run both regression suites</h3>
+<pre>bash scripts/run_tests.sh -v "$PWD/$front"
+export PHASE6_FRONTEND="$PWD/$front"
+export PHASE6_BASH="$(command -v bash)"
+export PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
+"$py" -m pytest -q</pre>
+<p>Expect 17 Front End passes and 211 pytest passes with zero skips.
+<code>PHASE6_FRONTEND</code> enables the integration tests. <code>PHASE6_BASH</code> selects the
+Bash used by the workflow tests. In UCRT64, use its absolute Windows path
+with <code>export PHASE6_BASH="$(cygpath -m "$(command -v bash)")"</code>. Disabling
+plugin autoload keeps unrelated installed pytest plugins out of the run.
+The Front End harness stores results under <code>results/run_*/</code>.</p>
+<footer><span>Sabre Inc. · Phase 6</span><span>4 / 9</span></footer>
+</section>
+<section class="page">
+<div class="kicker">User guide</div>
+<h2>Run Daily and Weekly</h2>
+<h3>Run the Daily and Weekly demonstrations</h3>
+<pre>run=$(mktemp -d 'results/phase6 demo.XXXXXX')
+bash scripts/daily.sh "$front" "$py" "${seed[@]}" "$run/Daily" \
+  "$demo/01_create_manager.txt" "$demo/02_list_game.txt" "$demo/03_buy_existing_game.txt"
+bash scripts/weekly.sh "$front" "$py" "${seed[@]}" "$run/Weekly" \
+  test_cases/phase6/weekly_demo
+
+cat "$run/Daily/merged_daily_transactions.txt"
+ls "$run/Daily/state"
+find "$run/Weekly" -type f -path '*/state/*.txt' | sort
+find "$run/Weekly" -type f -name merged_daily_transactions.txt | sort
+grep '^weekbuyer ' "$run/Weekly/day_05/state/current_user_accounts.txt"
+grep ' weekbuyer *$' "$run/Weekly/day_05/state/game_collection.txt"</pre>
+<p>Repeat the <code>mktemp</code> command for every new run. Leave the <code>Daily</code> and
+<code>Weekly</code> child paths for their scripts to create. Expect 15 Weekly state
+files, five merges and a final <code>weekbuyer</code> balance of $35.00 with
+<code>Week_Arcade</code> and <code>Week_Puzzle</code>. See the Daily and
+Weekly guides for logs and failure handling.</p>  <h3>Outputs and diagnostics</h3>
+  <table>
+    <thead><tr><th>Within each Daily result</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><code>sessions/session_NN/</code></th><td><code>input.txt</code> preserves the original bytes. <code>stdin.txt</code> is LF-normalized. <code>transactions.txt</code> and <code>console.log</code> are the individual Front End outputs.</td></tr>
+      <tr><th scope="row"><code>merged_daily_transactions.txt</code></th><td>Ordered records with LF, each logout intact, and one final <code>00</code> record with 20 spaces and nine zeros.</td></tr>
+      <tr><th scope="row"><code>backend.log</code></th><td>Back End diagnostics, including transaction rejections.</td></tr>
+      <tr><th scope="row"><code>state/</code></th><td>Verified <code>current_user_accounts.txt</code>, <code>available_games.txt</code> and <code>game_collection.txt</code>. Weekly retains this directory beneath each day.</td></tr>
+    </tbody>
+  </table>
+  <p>A failed Daily run exits nonzero and may leave diagnostic files under <code>state.pending/</code>. Weekly only carries forward the published state of a successful day.</p>
+
+<footer><span>Sabre Inc. · Phase 6</span><span>5 / 9</span></footer>
+</section>
+<section class="page">
+<div class="kicker">User guide</div>
+<h2>Troubleshoot Windows and line endings</h2>
+<h3>Windows executable permission denied</h3>
+<p>The Windows build compiled successfully, but the laptop blocked it from
+launching. All 17 initial regression cases failed at launch. The exact Windows
+security policy was not established. Use Ubuntu WSL and rebuild the Linux Front
+End there. That build ran all 17 cases successfully.</p>
+<h3>CRLF in scripts and regression inputs</h3>
+<p>Bash initially failed to parse CRLF scripts in WSL. After the scripts were
+normalized, CRLF in the regression inputs caused the Front End to reject
+commands. Normalizing the inputs resolved those failures.</p>
+<p>The repository's <code>.gitattributes</code> enforces LF for the three runnable scripts,
+all test-case text fixtures and the evidence checksum manifest. Evidence
+<code>.txt</code> files are marked <code>-text</code> so Git preserves their bytes. The manually
+tested checkout uses <code>core.autocrlf=input</code>. Check a Git checkout with:</p>
+<pre>git config --get core.autocrlf
+git ls-files --eol -- scripts/daily.sh scripts/weekly.sh scripts/run_tests.sh \
+  'test_cases/test_*/input.txt'</pre>
+<p>If an older checkout or extraction contains CRLF, the following repair changes
+only CRLF pairs in the three scripts and 17 original session inputs. It leaves
+fixed-width spaces, expected outputs and submission evidence alone.</p>
+<pre>python3 - &lt;&lt;'PY'
+from pathlib import Path
+
+paths = [Path("scripts") / name for name in ("daily.sh", "weekly.sh", "run_tests.sh")]
+paths.extend(Path("test_cases").glob("test_*/input.txt"))
+for path in paths:
+    original = path.read_bytes()
+    normalized = original.replace(b"\r\n", b"\n")
+    if normalized != original:
+        path.write_bytes(normalized)
+PY</pre>
+
+<footer><span>Sabre Inc. · Phase 6</span><span>6 / 9</span></footer>
+</section>
+<section class="page">
+<div class="kicker">User guide</div>
+<h2>Troubleshoot the Python environment</h2>
+<h3>Missing virtual environment support</h3>
+<p>Ubuntu initially lacked <code>python3.14-venv</code>. Install <code>python3-venv</code> for
+Ubuntu's default interpreter, or the version-specific package matching the
+interpreter you use. Check the version with <code>python3 --version</code>. For Python
+3.14, run <code>sudo apt install python3.14-venv</code>. Create and activate a fresh
+environment using a new directory name if the first creation left a partial one:</p>
+<pre>env_dir=$(mktemp -d "$HOME/.venvs/sqa-phase6.XXXXXX")
+python3 -m venv "$env_dir"
+source "$env_dir/bin/activate"
+python -m pip install pytest==9.2.0
+py="$VIRTUAL_ENV/bin/python"</pre>
+<h3>Python bytecode error</h3>
+<p>Pip and pytest encountered <code>ValueError: bad marshal data (invalid reference)</code> on the first independent run. It recurred during pip installation in a fresh Python 3.14.4 environment on the second run. The root cause remains unconfirmed.</p>
+<p>If pip reports this error, confirm <code>VIRTUAL_ENV</code> points to the active project environment. This recovery worked on the second run:</p>
+<pre>find "$VIRTUAL_ENV" -type f -name '*.pyc' -delete
+export PYTHONDONTWRITEBYTECODE=1
+python -B -m pip install --no-cache-dir pytest==9.2.0
+python -B -m pytest --version</pre>
+<p>Continue with the normal regression command in the same terminal. All 211 tests passed. The export applies to the current shell.</p>
+<p>For a pytest bytecode error, a fresh environment and clearing project bytecode helped on the first run:</p>
+<pre>find back_end tests -type f -name '*.pyc' -delete</pre>
+<p>The first run also used this optional diagnostic configuration with the regression variables set:</p>
+<pre>export PYTHONDONTWRITEBYTECODE=1
+python -B -m pytest -p no:cacheprovider --assert=plain -q
+unset PYTHONDONTWRITEBYTECODE</pre>
+<footer><span>Sabre Inc. · Phase 6</span><span>7 / 9</span></footer>
+</section>
+<section class="page">
+<div class="kicker">Verification</div>
+<h2>Regression results and evidence</h2>
+<h3>December 7, 2026 independent WSL run</h3>
+<p>In the VS Code integrated terminal, the C++17 build succeeded and the Front End passed 17/17 tests. Pytest passed 211/211 in 4.02 seconds, for 228/228 overall. Daily and all five Weekly days completed. Weekly produced 15/15 state files and 5/5 merges. Day 5 ended with <code>weekbuyer</code> at $35.00 and owning <code>Week_Arcade</code> and <code>Week_Puzzle</code>.</p>
+<h3>Second independent run from a fresh extraction</h3>
+<p>The C++17 build and both standalone programs succeeded. The Back End created <code>daymanager</code> as AM with $0.00. The Front End passed 17/17 and pytest passed 211/211 in 2.73 seconds with zero skips, for 228/228 overall. Daily and all five Weekly days completed, producing 15 state files and five merges. Day 5 ended with <code>weekbuyer</code> at $35.00 with <code>Week_Arcade</code> and <code>Week_Puzzle</code>. All 19 packaged evidence checksums passed. This run used the Python 3.14.4 recovery on page 7.</p>
+<h3>Earlier automated verification</h3>
+<p>The previous clean ZIP runs on MSYS2 and Ubuntu WSL each passed 17 Front End and 211 Python tests with zero skips, plus Daily and Weekly. An initial MSYS2 run had 17 output diffs from trailing carriage returns. The harness now ignores those line-ending differences and retains fixed-width padding in its comparison.</p>
+<p>The 211 tests cover 181 existing cases, seven market replay cases, 14 Account Manager cases and nine live workflow cases.</p>
+  <h3>Copied evidence</h3>
+  <p><code>submission/phase6/evidence/daily/</code> contains the three exact inputs and the corresponding merge from one successful WSL Daily run. <code>evidence/weekly/</code> contains three state files per day for all five days, copied from the verified Stage 4 WSL Weekly run. The 19 original files were copied byte for byte.</p>
+  <pre>cd submission/phase6/evidence
+sha256sum -c SHA256SUMS</pre>
+  <p>All five Weekly snapshots retain the earlier changes. For example, <code>weekbuyer</code> advances from $0.00 to $80.00, $50.00, $55.00 and $35.00. At the end of Day 5 the account owns <code>Week_Arcade</code> and <code>Week_Puzzle</code>. The state files preserve the fixed-width records and terminators. A Windows comparison may disregard the difference between CRLF and LF.</p>
+
+<footer><span>Sabre Inc. · Phase 6</span><span>8 / 9</span></footer>
+</section>
+<section class="page">
+  <div class="kicker">Requirements review</div>
+  <h2>Assumptions and open decisions</h2>
+  <table>
+    <thead><tr><th>Open item</th><th>Observed behavior and clarification needed</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Client-selected Front End</th><td>The integrated option implements AM accounts and has privilege and persistence tests. The available project files do not establish that the client selected this option.</td></tr>
+      <tr><th scope="row">Same-day visibility</th><td>Independent Front End processes see the same starting state. The demonstrations depend on changes across days. Confirm when a different process should first see a new listing.</td></tr>
+      <tr><th scope="row">Rejected records</th><td>The Back End logs a rejection and continues. Daily currently fails the day, and Weekly stops. Confirm whether partial acceptance should allow a day to advance.</td></tr>
+      <tr><th scope="row">Fractional cents</th><td>Three $0.004 additions displayed $300.01 in the Front End but persisted $300.00. This is unresolved. Confirm the required rounding or rejection policy.</td></tr>
+      <tr><th scope="row">Maximum balance</th><td>The Front End accepted a $1.00 addition to a $999,999.99 balance. The Back End rejected it and kept $999,999.99. This is unresolved. Confirm where to enforce the saved-balance limit.</td></tr>
+      <tr><th scope="row">File formats and identity</th><td>The current files use 48-character available-game and 41-character collection records. Confirm the authoritative widths and terminators. An identical replacement listing has no distinct ID in the current format.</td></tr>
+    </tbody>
+  </table>
+  <h3>Submission handoff</h3>
+  <ul>
+    <li>Upload this report and user guide PDF and the separate source ZIP with the generated evidence. Confirm the Canvas slots and include separate evidence copies if Canvas requests them.</li>
+    <li>Confirm the client-selected option and relevant clarifications with the team before submission. The final GitHub commit and Canvas upload require group action.</li>
+    <li>AI usage history is handled separately by the assigned group member. Group effort, lab presentation and individual contribution are subject to TA review.</li>
+  </ul>
+  <p class="small">References: <i>CSCI 3060U Fall 2026, Course Project Phase #6 - Front End Requirements Testing</i>, pp. 1–3, and <i>Extreme Project - Games Distribution (2026)</i>, pp. 5–13.</p>
+  <footer><span>Sabre Inc. · Phase 6</span><span>9 / 9</span></footer>
+</section>
+</body>
+</html>
