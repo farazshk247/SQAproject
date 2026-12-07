@@ -1,0 +1,6 @@
+login
+weekbuyer
+buy
+Week_Arcade
+seller1
+logout

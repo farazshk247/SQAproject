@@ -1,0 +1,9 @@
+login
+admin1
+create
+weekmanager
+AM
+create
+weekbuyer
+FS
+logout

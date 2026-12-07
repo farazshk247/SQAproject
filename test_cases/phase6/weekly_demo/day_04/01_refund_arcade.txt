@@ -1,0 +1,7 @@
+login
+weekmanager
+refund
+weekbuyer
+seller1
+5.00
+logout

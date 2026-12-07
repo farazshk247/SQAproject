@@ -1,0 +1,6 @@
+/scripts/daily.sh text eol=lf
+/scripts/weekly.sh text eol=lf
+/submission/phase6/evidence/**/*.txt -text
+/submission/phase6/evidence/SHA256SUMS text eol=lf
+/scripts/run_tests.sh text eol=lf
+/test_cases/**/*.txt text eol=lf

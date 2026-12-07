@@ -1,0 +1,4 @@
+login
+weekmanager
+listaccounts
+logout
