@@ -66,6 +66,10 @@ class TransactionProcessor:
 
     def apply_sell(self, record):
         """Sell (03): put a new game up for sale."""
+        if self.accounts.find(record.seller) is None:
+            self.reject(record, f"seller '{record.seller}' does not exist")
+            return
+
         if self.games.find(record.game_name) is not None:
             self.reject(record, f"game '{record.game_name}' already exists")
             return
@@ -79,6 +83,19 @@ class TransactionProcessor:
 
         if buyer is None or seller is None:
             self.reject(record, "buyer or seller does not exist")
+            return
+
+        game = self.games.find(record.game_name)
+        if game is None:
+            self.reject(record, f"game '{record.game_name}' is not available")
+            return
+
+        if game.seller != record.seller or game.price != record.amount:
+            self.reject(record, f"listing for '{record.game_name}' no longer matches seller or price")
+            return
+
+        if self.collection.owns_game(record.buyer, record.game_name):
+            self.reject(record, f"buyer already owns '{record.game_name}'")
             return
 
         # Compare whole cents so rounding error cannot reject an exact balance.

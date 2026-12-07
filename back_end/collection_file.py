@@ -49,3 +49,8 @@ class CollectionFile:
     def add(self, owner, game_name):
         """Record that this user now owns this game."""
         self.entries.append(CollectionEntry(game_name, owner))
+
+    def owns_game(self, owner, game_name):
+        """Check both carried-over ownership and purchases applied today."""
+        return any(entry.owner == owner and entry.game_name == game_name
+                   for entry in self.entries)
