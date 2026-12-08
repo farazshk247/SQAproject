@@ -53,11 +53,11 @@ for dir in "$TESTS"/test_*/; do
     [ "$code" -eq 124 ] && notes="timed out; "
     [ "$code" -ge 128 ] && notes="${notes}crashed; "
 
-    diff -u "$dir/expected_output.txt" "$out/actual_output.txt" \
+    diff --strip-trailing-cr -u "$dir/expected_output.txt" "$out/actual_output.txt" \
         > "$out/diff_output.txt" 2>&1 || notes="${notes}output differs; "
 
     touch "$out/actual_transactions.txt"
-    diff -u "$dir/expected_transactions.txt" "$out/actual_transactions.txt" \
+    diff --strip-trailing-cr -u "$dir/expected_transactions.txt" "$out/actual_transactions.txt" \
         > "$out/diff_transactions.txt" 2>&1 || notes="${notes}transactions differ; "
 
     if [ -z "$notes" ]; then
